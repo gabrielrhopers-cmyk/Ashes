@@ -13,6 +13,10 @@ cat index.wasm.b64q.00 index.wasm.b64q.01 index.wasm.b64q.02 index.wasm.b64q.03 
 # by the SECOND part produces the correct file. So after a two-part push the
 # live site is briefly broken until the second deploy finishes — wait for it
 # and verify index.pck's size/sha256 before calling the version live.
+# NOTE 2: a single push of all 11 files (8.96 MB) fails with MCP HTTP 413
+# "request body too large" — the request-body limit is below the 16 MB
+# snapshot limit, so the two-part split is required. Do not try to push
+# index.html + all pck chunks in one call again.
 cat index.pck.b64q.* | base64 -d > dist/index.pck
 base64 -d index.icon.png.b64 > dist/index.icon.png
 base64 -d index.png.b64 > dist/index.png
