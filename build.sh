@@ -8,16 +8,49 @@ cp index.html index.js index.audio.worklet.js index.audio.position.worklet.js di
 cat index.wasm.b64q.00 index.wasm.b64q.01 index.wasm.b64q.02 index.wasm.b64q.03 index.wasm.b64q.04 index.wasm.b64q.05 index.wasm.b64q.06 index.wasm.b64q.07 index.wasm.b64q.08 index.wasm.b64q.09 index.wasm.b64q.10 index.wasm.b64q.11 index.wasm.b64q.12 | base64 -d > dist/index.wasm
 # NOTE: the pck is reassembled from ALL chunks via glob, so the chunk count
 # can grow without editing this file. The pck is pushed in two parts (two
-# commits); the deploy triggered by the FIRST part builds a corrupt mixed
-# pck (new chunks 00-04 + old chunks 05-09), and only the deploy triggered
-# by the SECOND part produces the correct file. So after a two-part push the
-# live site is briefly broken until the second deploy finishes — wait for it
-# and verify index.pck's size/sha256 before calling the version live.
-# NOTE 2: a single push of all 11 files (8.96 MB) fails with MCP HTTP 413
+# commits); the deploy triggered by the FIRST part used to build a corrupt
+# mixed pck (new chunks 00-04 + old chunks 05-09) and publish it, breaking
+# the live game until the second deploy finished. v0.6.4 (item 49) makes the
+# build FAIL LOUD instead (see the verification below): a part-1 deploy now
+# exits non-zero and publishes nothing, and the part-2 deploy (which has all
+# the new chunks) succeeds. So after a two-part push the live site is never
+# broken — the worst case is that the old version stays live until the
+# second deploy finishes. Still verify index.pck's size/sha256 on the live
+# site before calling a version live.
+# NOTE 2: a single push of all files fails with MCP HTTP 413
 # "request body too large" — the request-body limit is below the 16 MB
 # snapshot limit, so the two-part split is required. Do not try to push
-# index.html + all pck chunks in one call again.
+# index.html + all pck chunks in one call again. (v0.6.4's pck is ~15.5 MB,
+# ~16 chunks, so a single push is further out of reach than ever.)
 cat index.pck.b64q.* | base64 -d > dist/index.pck
 base64 -d index.icon.png.b64 > dist/index.icon.png
 base64 -d index.png.b64 > dist/index.png
 base64 -d index.apple-touch-icon.png.b64 > dist/index.apple-touch-icon.png
+# --- v0.6.4 (item 49): FAIL LOUD on a mixed / truncated pck. ---
+# Verify the reassembled index.pck against index.html's fileSizes
+# (byte size, always) and against index.pck.sha256 when that manifest
+# is present (sha256, stronger). The manifest is a text file pushed in
+# part 1 alongside index.html + the first pck chunks, with content:
+#   <sha256>  index.pck
+# (the sha256 of the built pck, as printed by `sha256sum index.pck`).
+# If either check fails, the chunks are mixed (part 1 + old part 2)
+# or truncated — print an error and exit 1, so this deploy FAILS and
+# publishes nothing, instead of putting a corrupt game live. The
+# part-2 deploy re-runs the build with all the new chunks and passes.
+EXPECTED_PCK_SIZE=$(grep -o '"index.pck":[0-9]*' index.html | grep -oE '[0-9]+')
+ACTUAL_PCK_SIZE=$(stat -c%s dist/index.pck)
+if [ "$ACTUAL_PCK_SIZE" != "$EXPECTED_PCK_SIZE" ]; then
+  echo "ERROR: reassembled index.pck is $ACTUAL_PCK_SIZE bytes, but index.html fileSizes expects $EXPECTED_PCK_SIZE bytes — mixed or truncated chunks (two-part push not complete yet). Failing the deploy so nothing corrupt goes live." >&2
+  exit 1
+fi
+if [ -f index.pck.sha256 ]; then
+  EXPECTED_PCK_SHA=$(awk '{print $1}' index.pck.sha256)
+  ACTUAL_PCK_SHA=$(sha256sum dist/index.pck | awk '{print $1}')
+  if [ "$ACTUAL_PCK_SHA" != "$EXPECTED_PCK_SHA" ]; then
+    echo "ERROR: reassembled index.pck sha256 $ACTUAL_PCK_SHA does not match index.pck.sha256 $EXPECTED_PCK_SHA — mixed or truncated chunks. Failing the deploy so nothing corrupt goes live." >&2
+    exit 1
+  fi
+  echo "Verified index.pck: $ACTUAL_PCK_SIZE bytes, sha256 matches index.pck.sha256."
+else
+  echo "Verified index.pck: $ACTUAL_PCK_SIZE bytes, matches index.html fileSizes (no index.pck.sha256 manifest present; size check only)."
+fi
