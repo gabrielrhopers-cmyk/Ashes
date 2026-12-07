@@ -19,9 +19,16 @@ cat index.wasm.b64q.00 index.wasm.b64q.01 index.wasm.b64q.02 index.wasm.b64q.03 
 # site before calling a version live.
 # NOTE 2: a single push of all files fails with MCP HTTP 413
 # "request body too large" — the request-body limit is below the 16 MB
-# snapshot limit, so the two-part split is required. Do not try to push
-# index.html + all pck chunks in one call again. (v0.6.4's pck is ~15.5 MB,
-# ~16 chunks, so a single push is further out of reach than ever.)
+# snapshot limit, so a multi-part split is required. Do not try to push
+# index.html + all pck chunks in one call again. v0.6.4's pck is ~15.5 MB
+# (16 chunks); the first 4-part plan failed because part 1 (index.html +
+# sha256 + 4 chunks, 5,338,857 B) hit the 413 limit, while v0.6.2's part 1
+# (5,090,176 B) had worked — so the request-body limit is between
+# 5,090,176 B and 5,338,857 B (likely 5 MiB). v0.6.4 was therefore pushed
+# in 6 parts of 3 chunks (~4.0 MB each). Keep each push-files call at or
+# below ~4 MB; if the pck grows, split into more parts, not bigger ones.
+# (This comment also re-triggers the deploy after the v0.6.4 six-part
+# push, whose final deploy had not gone live ~15 min after part F.)
 cat index.pck.b64q.* | base64 -d > dist/index.pck
 base64 -d index.icon.png.b64 > dist/index.icon.png
 base64 -d index.png.b64 > dist/index.png
