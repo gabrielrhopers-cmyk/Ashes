@@ -65,3 +65,8 @@ fi
 # six-part push, whose final deploy had not gone live ~10 min after part F
 # (same queued-deploy pattern as v0.6.2/v0.6.3/v0.6.4). v0.6.6 pck is
 # 15,337,520 B, sha256 bad9826f18aeed34ebf98f89c4078df12309b6d1e9282d80174486fe75482026.
+# NOTE 4 (v0.6.6): second trigger — the first trigger (NOTE 3, landed 19:29
+# local) still had not gone live ~16 min later, and the part-F deploy was
+# ~56 min old. Repo state verified correct (index.html fileSizes 15337520,
+# index.pck.sha256 bad9826f..., all 16 chunks present), so this is deploy
+# queue slowness, not content. Re-triggering the deploy again.
