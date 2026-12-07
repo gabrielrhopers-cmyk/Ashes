@@ -61,3 +61,7 @@ if [ -f index.pck.sha256 ]; then
 else
   echo "Verified index.pck: $ACTUAL_PCK_SIZE bytes, matches index.html fileSizes (no index.pck.sha256 manifest present; size check only)."
 fi
+# NOTE 3 (v0.6.6): this comment re-triggers the deploy after the v0.6.6
+# six-part push, whose final deploy had not gone live ~10 min after part F
+# (same queued-deploy pattern as v0.6.2/v0.6.3/v0.6.4). v0.6.6 pck is
+# 15,337,520 B, sha256 bad9826f18aeed34ebf98f89c4078df12309b6d1e9282d80174486fe75482026.
